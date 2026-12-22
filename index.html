@@ -1,0 +1,62 @@
+<!doctype html><meta charset="utf-8"><title>Habit Tracker</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0f7a63">
+<meta name="claude:search" content="A phone habit tracker with body care and daily habit checklists. Add or remove habits, tap them to mark them done for any day, and see streaks and 30-day completion rates.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef5f1;--card:#fff;--ink:#12302a;--mute:#5b736c;--on:#0f7a63;--onink:#fff;--line:#d3e3dc;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1d19;--card:#162a25;--ink:#e3f2ec;--mute:#93ada5;--on:#4fd1ae;--onink:#08201a;--line:#27433b;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0e1d19;--card:#162a25;--ink:#e3f2ec;--mute:#93ada5;--on:#4fd1ae;--onink:#08201a;--line:#27433b;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px 'Bricolage Grotesque',system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:16px}
+select{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px;max-width:38%}button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;min-height:44px}
+button:disabled{opacity:.5}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+h1{font-size:2.6rem;margin:12px 0 0;font-weight:800}h2{font-size:1.1rem;margin:22px 0 8px}p{color:var(--mute);margin:4px 0}
+.h{display:flex;justify-content:space-between;width:100%;text-align:left;margin-bottom:6px}
+.h[aria-pressed=true]{background:var(--on);color:var(--onink);border-color:var(--on);font-weight:600}
+input{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px;min-width:0;flex:1}
+nav .on{background:var(--ink);color:var(--bg)}nav button{flex:1}
+.bar{height:8px;background:var(--line);border-radius:4px;margin:4px 0 12px}.bar i{display:block;height:100%;background:var(--on);border-radius:4px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.grid b{aspect-ratio:1;border-radius:6px;background:var(--line);position:relative;overflow:hidden}.grid i{position:absolute;inset:auto 0 0;background:var(--on)}
+</style><body><main>
+<nav class="row"><button id="t0" class="on">Check in</button><button id="t1">Progress</button><button id="t2">Habits</button></nav>
+<div id="v"></div><p id="st"></p><p><label>Import file <input type="file" id="im" accept=".json"></label></p><button id="ex">Export backup</button></main>
+<script>
+const DEF={b:[],g:[]},NAMES={b:'Body care',g:'Daily habits'},HIST={};
+let G=DEF,msg='';
+const $=id=>document.getElementById(id),iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const shift=(k,n)=>{const d=new Date(k+'T12:00');d.setDate(d.getDate()+n);return iso(d)};
+let day=iso(new Date()),tab=0,saved={},ready=false,col=null,q=Promise.resolve();
+const get=k=>saved[k]||HIST[k]||{},done=(k,g)=>(get(k)[g]||[]).filter(h=>G[g].includes(h));
+const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
+function toggle(g,h){const s=new Set(get(day)[g]||[]);s.has(h)?s.delete(h):s.add(h);const k=day,rec={b:get(k).b||[],g:get(k).g||[],[g]:[...s]};put(k,rec)}
+function put(k,rec){saved[k]=rec;draw();
+ if(col){$('st').textContent='Saving…';q=q.then(()=>col.doc(k).set(rec)).then(()=>$('st').textContent='Saved',()=>$('st').textContent='Not saved. Check your connection and tap again.')}
+ else{try{localStorage.setItem('habits',JSON.stringify(saved));$('st').textContent='Saved on this device only'}catch(e){$('st').textContent='Could not save on this device'}}}
+function draw(){G=saved.habits||DEF;const v=$('v');v.textContent='';$('t2').className=tab==2?'on':'';$('t0').className=tab?'':'on';$('t1').className=tab==1?'on':'';
+ if(tab==2){manage(v)}else if(!tab){const n=done(day,'b').length+done(day,'g').length,all=G.b.length+G.g.length;
+  v.append(el('h1',n+' of '+all),el('p','habits done on this day'));
+  const r=el('div',null,'row'),p=el('button','‹'),x=el('button','›'),i=el('input');i.type='date';i.value=day;i.max=iso(new Date());
+  p.ariaLabel='Previous day';x.ariaLabel='Next day';p.onclick=()=>{day=shift(day,-1);draw()};x.onclick=()=>{day=shift(day,1);draw()};x.disabled=day>=iso(new Date());i.onchange=()=>{if(i.value){day=i.value;draw()}};r.append(p,i,x);v.append(r);
+  for(const g in G){v.append(el('h2',NAMES[g]));for(const h of G[g]){const on=done(day,g).includes(h),b=el('button',null,'h');b.append(el('span',h),el('span',on?'✓':''));b.setAttribute('aria-pressed',on);b.disabled=!ready;b.onclick=()=>toggle(g,h);v.append(b)}}
+ }else{const today=iso(new Date()),any=k=>done(k,'b').length+done(k,'g').length;
+  let k=any(today)?today:shift(today,-1),s=0;while(any(k)){s++;k=shift(k,-1)}
+  v.append(el('h1',s+(s==1?' day':' days')),el('p','current streak (at least one habit a day)'),el('h2','Last 28 days'));
+  const gr=el('div',null,'grid'),all=G.b.length+G.g.length;for(let n=27;n>=0;n--){const d=shift(today,-n),c=el('b'),f=el('i');f.style.height=Math.min(100,any(d)/Math.max(1,all)*100)+'%';c.title=d;c.append(f);gr.append(c)}v.append(gr);
+  for(const g in G){v.append(el('h2',NAMES[g]+', last 30 days'));for(const h of G[g]){let c=0;for(let n=0;n<30;n++)if(done(shift(today,-n),g).includes(h))c++;const r=el('div',null,'row');r.append(el('span',h),el('span',c+'/30'));const bar=el('div',null,'bar'),f=el('i');f.style.width=c/30*100+'%';bar.append(f);v.append(r,bar)}}
+ }}
+function manage(v){v.append(el('h2','Add a habit'));const r=el('div',null,'row'),i=el('input'),s=el('select'),a=el('button','Add');
+ i.placeholder='Habit name';i.maxLength=40;i.ariaLabel='Habit name';s.ariaLabel='List';for(const g in G){const o=el('option',NAMES[g]);o.value=g;s.append(o)}
+ a.disabled=!ready;a.onclick=()=>{const n=i.value.trim(),g=s.value;if(!n)return;if(G[g].some(h=>h.toLowerCase()==n.toLowerCase())){msg=n+' is already in that list.';return draw()}
+  const old=Object.values({...HIST,...saved}).flatMap(x=>x[g]||[]).find(h=>h.toLowerCase()==n.toLowerCase());msg='Added '+(old||n)+'.';put('habits',{...G,[g]:[...G[g],old||n]})};
+ r.append(i,s,a);v.append(r,el('p',msg||'Removing a habit keeps its history. Add the same name to bring it back.'));
+ for(const g in G){v.append(el('h2',NAMES[g]));for(const h of G[g]){const row=el('div',null,'row'),x=el('button','Remove');x.disabled=!ready;x.onclick=()=>{msg='Removed '+h+'.';put('habits',{...G,[g]:G[g].filter(y=>y!=h)})};row.style.marginBottom='6px';row.append(el('span',h),x);v.append(row)}}}
+$('t2').onclick=()=>{tab=2;msg='';draw()};
+$('t0').onclick=()=>{tab=0;draw()};$('t1').onclick=()=>{tab=1;draw()};
+function local(){try{saved=JSON.parse(localStorage.getItem('habits'))||{}}catch(e){}ready=true;$('st').textContent='Entries are kept on this device only';draw()}
+local();
+function keep(){try{localStorage.setItem('habits',JSON.stringify(saved));return true}catch(e){$('st').textContent='Could not save on this device';return false}}
+$('ex').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(saved)],{type:'application/json'}));a.download='habit-backup.json';a.click()};
+$('im').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d||typeof d!='object'||Array.isArray(d))throw 0;saved={...saved,...d};draw();if(keep())$('st').textContent='Imported'}catch(x){$('st').textContent='That file could not be read. Choose a habit JSON file.'}e.target.value=''};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
